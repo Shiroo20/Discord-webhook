@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Share Terminal</title>
+    <style>
+        :root {
+            --bg-dark: #313338;
+            --bg-input: #383a40;
+            --bg-dropzone: #2b2d31;
+            --text-white: #f2f3f5;
+            --text-muted: #949ba4;
+            --discord-blue: #5865f2;
+            --success-green: #23a55a;
+            --error-red: #f23f43;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-white);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--bg-dark);
+            width: 410px;
+            padding: 25px;
+            border-radius: 8px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: bold;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 75px;
+            background-color: var(--bg-input);
+            color: var(--text-white);
+            border: none;
+            border-radius: 4px;
+            padding: 10px;
+            box-sizing: border-box;
+            resize: none;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        textarea:focus {
+            outline: none;
+        }
+
+        .drop-zone {
+            height: 100px;
+            background-color: var(--bg-dropzone);
+            border: 2px dashed var(--text-muted);
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-muted);
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .drop-zone.dragover {
+            border-color: var(--discord-blue);
+            background-color: #35373c;
+        }
+
+        .drop-zone.success {
+            border-color: var(--success-green);
+            background-color: var(--bg-dropzone);
+            color: var(--success-green);
+        }
+
+        .file-list {
+            margin-top: 15px;
+            background-color: var(--bg-dropzone);
+            border-radius: 4px;
+            max-height: 90px;
+            overflow-y: auto;
+            font-size: 13px;
+            padding: 5px 10px;
+            box-sizing: border-box;
+        }
+
+        .file-item {
+            padding: 4px 0;
+            color: var(--text-white);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .send-btn {
+            width: 100%;
+            background-color: var(--discord-blue);
+            color: var(--text-white);
+            border: none;
+            border-radius: 4px;
+            padding: 13px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.1s ease;
+        }
+
+        .send-btn:hover {
+            background-color: #4752c4;
+        }
+
+        .send-btn:disabled {
+            background-color: #4f545c;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <label for="message">MESSAGE</label>
+    <textarea id="message" placeholder="Type a message..."></textarea>
+
+    <label>FILES</label>
+    <div id="dropZone" class="drop-zone">Drop Multiple Files Here</div>
+    <input type="file" id="fileInput" multiple style="display: none;">
+    
+    <div id="fileList" class="file-list" style="display: none;"></div>
+
+    <button id="sendBtn" class="send-btn">Send to Discord</button>
+    <div id="status" class="status"></div>
+</div>
+
+<script>
+    const webhookUrl = "https://discord.com/api/webhooks/1521586330193104978/bMxXW9gzWVfV95nZR7CdZc42y53q0vE1tUa3YYbakL5WKbnetzM9wehxABhmgYuCWQOp";
+    
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const messageInput = document.getElementById('message');
+    const sendBtn = document.getElementById('sendBtn');
+    const statusDiv = document.getElementById('status');
+
+    let stagedFiles = [];
+
+    // Click dropzone to select via explorer alternatively
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    // Drag and Drop Events
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+
+    function handleFiles(files) {
+        for (let file of files) {
+            stagedFiles.push(file);
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        fileList.innerHTML = '';
+        if (stagedFiles.length > 0) {
+            fileList.style.display = 'block';
+            dropZone.classList.add('success');
+            dropZone.textContent = "Files loaded: " + stagedFiles.length;
+            
+            stagedFiles.forEach(file => {
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                item.textContent = `• ${file.name}`;
+                fileList.appendChild(item);
+            });
+        } else {
+            fileList.style.display = 'none';
+            dropZone.classList.remove('success');
+            dropZone.textContent = "Drop Multiple Files Here";
+        }
+    }
+
+    // Send Logic
+    sendBtn.addEventListener('click', async () => {
+        const text = messageInput.value.trim();
+
+        if (!text && stagedFiles.length === 0) {
+            setStatus("Please write a message or add a file first.", "var(--error-red)");
+            return;
+        }
+
+        setStatus("Sending payload...", "var(--text-white)");
+        sendBtn.disabled = true;
+
+        const formData = new FormData();
+        
+        if (text) {
+            formData.append('content', text);
+        }
+
+        stagedFiles.forEach((file, index) => {
+            formData.append(`file${index}`, file, file.name);
+        });
+
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                setStatus("Sent successfully!", "var(--success-green)");
+                messageInput.value = '';
+                stagedFiles = [];
+                updateUI();
+            } else {
+                const errData = await response.json();
+                setStatus(`Discord Error: ${errData.message || response.statusText}`, "var(--error-red)");
+            }
+        } catch (error) {
+            setStatus("Failed to transmit message.", "var(--error-red)");
+            console.error(error);
+        } finally {
+            sendBtn.disabled = false;
+        }
+    });
+
+    function setStatus(text, color) {
+        statusDiv.textContent = text;
+        statusDiv.style.color = color;
+    }
+</script>
+
+</body>
+</html>
